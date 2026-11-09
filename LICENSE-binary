@@ -212,6 +212,7 @@ License Version 2.0:
 - commons-logging-1.4.0
 - commons-net-3.13.0
 - commons-validator-1.11.0
+- error_prone_annotations-2.52.0
 - hash4j-0.22.0
 - jackson-annotations-2.22
 - jackson-core-2.22.4

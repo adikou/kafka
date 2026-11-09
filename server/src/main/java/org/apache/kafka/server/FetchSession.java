@@ -26,6 +26,8 @@ import org.apache.kafka.common.utils.Utils;
 import org.apache.kafka.common.utils.internals.ImplicitLinkedHashCollection;
 import org.apache.kafka.server.metrics.KafkaMetricsGroup;
 
+import com.google.errorprone.annotations.concurrent.GuardedBy;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -53,6 +55,7 @@ public class FetchSession {
 
     private final int id;
     private final boolean privileged;
+    @GuardedBy("this")
     private final ImplicitLinkedHashCollection<CachedPartition> partitionMap;
     private final boolean usesTopicIds;
     private final long creationMs;
@@ -94,6 +97,7 @@ public class FetchSession {
             : partitions.size() + " partition(s)";
     }
 
+    @GuardedBy("this")
     synchronized ImplicitLinkedHashCollection<CachedPartition> partitionMap() {
         return partitionMap;
     }

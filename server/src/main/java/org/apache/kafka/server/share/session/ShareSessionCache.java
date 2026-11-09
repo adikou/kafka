@@ -24,6 +24,7 @@ import org.apache.kafka.server.network.ConnectionDisconnectListener;
 import org.apache.kafka.server.share.CachedSharePartition;
 import org.apache.kafka.server.share.ShareGroupListener;
 
+import com.google.errorprone.annotations.concurrent.GuardedBy;
 import com.yammer.metrics.core.Meter;
 
 import java.util.HashMap;
@@ -58,6 +59,7 @@ public class ShareSessionCache {
     /**
      * Map of session key to ShareSession.
      */
+    @GuardedBy("this")
     private final Map<ShareSessionKey, ShareSession> sessions = new HashMap<>();
     /**
      * Map of groupId to number of members in the group.

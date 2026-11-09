@@ -296,16 +296,18 @@ public sealed interface FetchContext {
                     Map.Entry<TopicIdPartition, FetchResponseData.PartitionData> element = iter.next();
                     TopicIdPartition topicPart = element.getKey();
                     FetchResponseData.PartitionData respData = element.getValue();
-                    CachedPartition cachedPart = session.partitionMap().find(new CachedPartition(topicPart));
-                    boolean mustRespond = cachedPart != null && cachedPart.maybeUpdateResponseData(respData, updateFetchContextAndRemoveUnselected);
-                    if (mustRespond) {
-                        nextElement = element;
-                        if (updateFetchContextAndRemoveUnselected && FetchResponse.recordsSize(respData) > 0) {
-                            session.partitionMap().remove(cachedPart);
-                            session.partitionMap().mustAdd(cachedPart);
+                    synchronized (session) {
+                        CachedPartition cachedPart = session.partitionMap().find(new CachedPartition(topicPart));
+                        boolean mustRespond = cachedPart != null && cachedPart.maybeUpdateResponseData(respData, updateFetchContextAndRemoveUnselected);
+                        if (mustRespond) {
+                            nextElement = element;
+                            if (updateFetchContextAndRemoveUnselected && FetchResponse.recordsSize(respData) > 0) {
+                                session.partitionMap().remove(cachedPart);
+                                session.partitionMap().mustAdd(cachedPart);
+                            }
+                        } else if (updateFetchContextAndRemoveUnselected) {
+                            iter.remove();
                         }
-                    } else if (updateFetchContextAndRemoveUnselected) {
-                        iter.remove();
                     }
                 }
 

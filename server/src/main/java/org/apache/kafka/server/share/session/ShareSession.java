@@ -21,6 +21,8 @@ import org.apache.kafka.common.TopicIdPartition;
 import org.apache.kafka.common.utils.internals.ImplicitLinkedHashCollection;
 import org.apache.kafka.server.share.CachedSharePartition;
 
+import com.google.errorprone.annotations.concurrent.GuardedBy;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -37,6 +39,7 @@ public class ShareSession {
     }
 
     private final ShareSessionKey key;
+    @GuardedBy("this")
     private final ImplicitLinkedHashCollection<CachedSharePartition> partitionMap;
     private final String connectionId;
 
@@ -76,6 +79,7 @@ public class ShareSession {
         return cachedSize;
     }
 
+    @GuardedBy("this")
     public synchronized ImplicitLinkedHashCollection<CachedSharePartition> partitionMap() {
         return partitionMap;
     }
@@ -144,7 +148,7 @@ public class ShareSession {
         return partitions.size() + " partition(s)";
     }
 
-    public String toString() {
+    public synchronized String toString() {
         return "ShareSession(" +
                 "key=" + key +
                 ", partitionMap=" + partitionMap +

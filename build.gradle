@@ -13,6 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import net.ltgt.gradle.errorprone.CheckSeverity
 import org.eclipse.jgit.api.Git
 import org.gradle.api.artifacts.FileCollectionDependency
 import java.nio.charset.StandardCharsets
@@ -33,6 +34,7 @@ plugins {
   id "io.swagger.core.v3.swagger-gradle-plugin" version "${swaggerVersion}"
 
   id "com.github.spotbugs" version '6.5.12' apply false
+  id 'net.ltgt.errorprone' version '5.2.0' apply false
   id 'org.scoverage' version '9.1' apply false
   id 'com.gradleup.shadow' version '9.6.1' apply false
   id 'com.diffplug.spotless' version "8.10.3"
@@ -1052,6 +1054,7 @@ project(':server') {
 
   dependencies {
     implementation libs.commonsValidator
+    api libs.errorProneAnnotations
 
     implementation project(':clients')
     implementation project(':metadata')
@@ -1103,6 +1106,24 @@ project(':server') {
     testFixturesImplementation libs.apachedsJdbmPartition
 
     testRuntimeOnly runtimeTestLibs
+  }
+
+  // Error Prone 2.52 runs on JDK 21+, so the checks are skipped when building with an older JDK
+  if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+    apply plugin: 'net.ltgt.errorprone'
+
+    dependencies {
+      errorprone libs.errorProneCore
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+      options.errorprone {
+        enabled = name == 'compileJava'
+        disableAllChecks = true
+        check('GuardedBy', CheckSeverity.ERROR)
+        check('LockNotBeforeTry', CheckSeverity.ERROR)
+      }
+    }
   }
 
   tasks.register('createVersionFile') {
