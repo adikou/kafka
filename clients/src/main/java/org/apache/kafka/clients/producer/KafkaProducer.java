@@ -73,6 +73,7 @@ import org.apache.kafka.common.metrics.Metrics;
 import org.apache.kafka.common.metrics.MetricsContext;
 import org.apache.kafka.common.metrics.MetricsReporter;
 import org.apache.kafka.common.metrics.Sensor;
+import org.apache.kafka.common.protocol.Errors;
 import org.apache.kafka.common.record.internal.AbstractRecords;
 import org.apache.kafka.common.record.internal.CompressionType;
 import org.apache.kafka.common.record.internal.RecordBatch;
@@ -87,6 +88,8 @@ import org.apache.kafka.common.utils.internals.AppInfoParser;
 import org.apache.kafka.common.utils.internals.LogContext;
 import org.apache.kafka.common.utils.internals.ProducerIdAndEpoch;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.time.Duration;
@@ -1301,7 +1304,8 @@ public class KafkaProducer<K, V> implements Producer<K, V> {
      * @throws TimeoutException if metadata could not be refreshed within {@code max.block.ms}
      * @throws KafkaException for all Kafka-related exceptions, including the case where this method is called after producer close
      */
-    private ClusterAndWaitTime waitOnMetadata(String topic, Integer partition, long nowMs, long maxWaitMs) throws InterruptedException {
+    @NullMarked
+    private ClusterAndWaitTime waitOnMetadata(String topic, @Nullable Integer partition, long nowMs, long maxWaitMs) throws InterruptedException {
         Cluster cluster = metadata.fetch();
 
         if (cluster.invalidTopics().contains(topic))
@@ -1336,8 +1340,10 @@ public class KafkaProducer<K, V> implements Producer<K, V> {
             } catch (TimeoutException ex) {
                 // Rethrow with original maxWaitMs to prevent logging exception with remainingWaitMs
                 final String errorMessage = getErrorMessage(partitionsCount, topic, partition, maxWaitMs);
-                if (metadata.getError(topic) != null) {
-                    throw new TimeoutException(errorMessage, metadata.getError(topic).exception());
+                // Read the error once: the sender thread can clear it between two calls
+                Errors error = metadata.getError(topic);
+                if (error != null) {
+                    throw new TimeoutException(errorMessage, error.exception());
                 }
                 throw new TimeoutException(errorMessage);
             }
@@ -1345,8 +1351,9 @@ public class KafkaProducer<K, V> implements Producer<K, V> {
             elapsed = time.milliseconds() - nowMs;
             if (elapsed >= maxWaitMs) {
                 final String errorMessage = getErrorMessage(partitionsCount, topic, partition, maxWaitMs);
-                if (metadata.getError(topic) != null && metadata.getError(topic).exception() instanceof RetriableException) {
-                    throw new TimeoutException(errorMessage, metadata.getError(topic).exception());
+                Errors error = metadata.getError(topic);
+                if (error != null && error.exception() instanceof RetriableException) {
+                    throw new TimeoutException(errorMessage, error.exception());
                 }
                 throw new TimeoutException(errorMessage);
             }

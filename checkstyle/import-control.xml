@@ -242,6 +242,8 @@
     <subpackage name="producer">
       <allow pkg="org.apache.kafka.clients.consumer" />
       <allow pkg="org.apache.kafka.clients.producer" />
+      <allow pkg="com.google.errorprone.annotations.concurrent" />
+      <allow pkg="org.jspecify.annotations" />
     </subpackage>
 
     <subpackage name="admin">

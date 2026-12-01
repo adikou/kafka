@@ -406,12 +406,20 @@ subprojects {
             // https://github.com/GradleUp/shadow/issues/324
               pom.withXml { xml ->
                 def dependenciesNode = xml.asNode().get('dependencies') ?: xml.asNode().appendNode('dependencies')
-                project.configurations.shadowed.allDependencies.each {
-                  def dependencyNode = dependenciesNode.appendNode('dependency')
-                  dependencyNode.appendNode('groupId', it.group)
-                  dependencyNode.appendNode('artifactId', it.name)
-                  dependencyNode.appendNode('version', it.version)
-                  dependencyNode.appendNode('scope', 'runtime')
+                def addDependencies = { deps, scope ->
+                  deps.each {
+                    def dependencyNode = dependenciesNode.appendNode('dependency')
+                    dependencyNode.appendNode('groupId', it.group)
+                    dependencyNode.appendNode('artifactId', it.name)
+                    dependencyNode.appendNode('version', it.version)
+                    dependencyNode.appendNode('scope', scope)
+                  }
+                }
+                addDependencies(project.configurations.shadowed.allDependencies, 'runtime')
+                // Annotations on published classes must be on consumers' compile classpath, or -Werror builds fail
+                def compileDeps = project.configurations.findByName('shadowedCompile')
+                if (compileDeps != null) {
+                  addDependencies(compileDeps.allDependencies, 'compile')
                 }
               }
           }
@@ -1108,23 +1116,7 @@ project(':server') {
     testRuntimeOnly runtimeTestLibs
   }
 
-  // Error Prone 2.52 runs on JDK 21+, so the checks are skipped when building with an older JDK
-  if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
-    apply plugin: 'net.ltgt.errorprone'
-
-    dependencies {
-      errorprone libs.errorProneCore
-    }
-
-    tasks.withType(JavaCompile).configureEach {
-      options.errorprone {
-        enabled = name == 'compileJava'
-        disableAllChecks = true
-        check('GuardedBy', CheckSeverity.ERROR)
-        check('LockNotBeforeTry', CheckSeverity.ERROR)
-      }
-    }
-  }
+  enableErrorProne(project, ['GuardedBy', 'LockNotBeforeTry'])
 
   tasks.register('createVersionFile') {
     def receiptFile = file("${layout.buildDirectory.get().asFile.path}/kafka/$buildVersionFileName")
@@ -2093,6 +2085,31 @@ project(':generator') {
   }
 }
 
+// Runs only the named Error Prone checks, as errors, on main code. Error Prone 2.52 runs on JDK 21+, so the checks
+// are skipped when building with an older JDK. NullAway checks only @NullMarked code, and honours an explicit
+// @Nullable wherever it is written.
+void enableErrorProne(Project p, List<String> checks) {
+  if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+    return
+  }
+  p.apply plugin: 'net.ltgt.errorprone'
+  p.dependencies.add('errorprone', libs.errorProneCore)
+  if ('NullAway' in checks) {
+    p.dependencies.add('errorprone', libs.nullaway)
+  }
+  p.tasks.withType(JavaCompile).configureEach {
+    options.errorprone {
+      enabled = name == 'compileJava'
+      disableAllChecks = true
+      checks.each { check(it, CheckSeverity.ERROR) }
+      if ('NullAway' in checks) {
+        option('NullAway:OnlyNullMarked', 'true')
+        option('NullAway:AcknowledgeRestrictiveAnnotations', 'true')
+      }
+    }
+  }
+}
+
 project(':clients') {
   base {
     archivesName = "kafka-clients"
@@ -2103,6 +2120,7 @@ project(':clients') {
   configurations {
     generator
     shadowed
+    shadowedCompile
   }
 
   dependencies {
@@ -2116,12 +2134,17 @@ project(':clients') {
     implementation(libs.commonsNet) {
       exclude group: 'commons-io', module: 'commons-io'
     }
+    // Nullness and thread-safety annotations on published classes: compile scope, so consumers compile against them
+    api libs.errorProneAnnotations
+    api libs.jspecify
 
     // libraries which should be added as runtime dependencies in generated pom.xml should be defined here:
     shadowed libs.zstd
     shadowed libs.lz4
     shadowed libs.snappy
     shadowed libs.slf4jApi
+    shadowedCompile libs.errorProneAnnotations
+    shadowedCompile libs.jspecify
 
     compileOnly libs.jacksonDatabind // for SASL/OAUTHBEARER bearer token parsing
     compileOnly libs.jose4j          // for SASL/OAUTHBEARER JWT validation; only used by broker
@@ -2146,6 +2169,9 @@ project(':clients') {
 
     generator project(':generator')
   }
+
+  // LockNotBeforeTry stays off here until the KAFKA-21443 sites in clients are fixed
+  enableErrorProne(project, ['GuardedBy', 'NullAway'])
 
   tasks.withType(GenerateModuleMetadata) {
     enabled = false
@@ -2185,7 +2211,7 @@ project(':clients') {
 
     // dependencies excluded from the final jar, since they are declared as runtime dependencies
     dependencies {
-      project.configurations.shadowed.allDependencies.each {
+      (project.configurations.shadowed.allDependencies + project.configurations.shadowedCompile.allDependencies).each {
         exclude(dependency(it))
       }
       // exclude proto files from the jar

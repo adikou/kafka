@@ -170,6 +170,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.Mockito.atMostOnce;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -1030,6 +1031,23 @@ public class KafkaProducerTest {
 
             // partitionsFor should time out via real wait() because the topic has an error
             // and the Sender keeps replaying the same error metadata.
+            Throwable throwable = assertThrows(TimeoutException.class, () -> producer.partitionsFor(topic));
+            assertInstanceOf(UnknownTopicOrPartitionException.class, throwable.getCause());
+        }
+    }
+
+    @Test
+    public void testTopicErrorClearedDuringMetadataTimeout() throws InterruptedException {
+        Map<String, Object> configs = new HashMap<>();
+        configs.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9999");
+        configs.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, "2000");
+        ProducerMetadata metadata = mock(ProducerMetadata.class);
+        when(metadata.fetch()).thenReturn(Cluster.empty());
+        doThrow(new TimeoutException("metadata not updated")).when(metadata).awaitUpdate(anyInt(), any(Timer.class));
+        // A metadata response on the sender thread clears the topic's error between two reads of it
+        when(metadata.getError(topic)).thenReturn(Errors.UNKNOWN_TOPIC_OR_PARTITION, (Errors) null);
+
+        try (KafkaProducer<String, String> producer = producerWithOverrideNewSender(configs, metadata)) {
             Throwable throwable = assertThrows(TimeoutException.class, () -> producer.partitionsFor(topic));
             assertInstanceOf(UnknownTopicOrPartitionException.class, throwable.getCause());
         }

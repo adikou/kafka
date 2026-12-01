@@ -26,6 +26,9 @@ import org.apache.kafka.common.requests.MetadataResponse;
 import org.apache.kafka.common.utils.Timer;
 import org.apache.kafka.common.utils.internals.LogContext;
 
+import com.google.errorprone.annotations.concurrent.GuardedBy;
+
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -45,6 +48,7 @@ public class ProducerMetadata extends Metadata {
     private final Map<String, Long> topics = new ConcurrentHashMap<>();
     private final Set<String> newTopics = new HashSet<>();
     private final Logger log;
+    @GuardedBy("this")
     private Map<String, Errors> errors = null;
 
     public ProducerMetadata(long refreshBackoffMs,
@@ -185,7 +189,7 @@ public class ProducerMetadata extends Metadata {
         notifyAll();
     }
 
-    public Errors getError(final String topic) {
+    public synchronized @Nullable Errors getError(final String topic) {
         if (errors != null) {
             return errors.get(topic);
         }
