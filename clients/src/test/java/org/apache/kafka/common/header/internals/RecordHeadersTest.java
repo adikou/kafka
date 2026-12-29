@@ -193,6 +193,38 @@ public class RecordHeadersTest {
             "IllegalStateException expected as headers are closed.");
 
         assertThrows(IllegalStateException.class,
+            () -> headers.addBoolean("key", true),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addByte("key", (byte) 1),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addString("key", "value", StandardCharsets.UTF_8),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addShort("key", (short) 1),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addInt("key", 1),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addLong("key", 1L),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addFloat("key", 1.0f),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
+            () -> headers.addDouble("key", 1.0d),
+            "IllegalStateException expected as headers are closed.");
+
+        assertThrows(IllegalStateException.class,
             () -> headers.remove("key"),
             "IllegalStateException expected as headers are closed.");
 
@@ -250,6 +282,39 @@ public class RecordHeadersTest {
         //Ensure new headers are modified
         assertHeader("key", "value2", newHeaders.lastHeader("key"));
         assertEquals(2, getCount(newHeaders));
+    }
+
+    @Test
+    public void testTypedAdds() {
+        RecordHeaders headers = new RecordHeaders();
+        headers.addBoolean("bool", true)
+            .addByte("byte", (byte) 7)
+            .addString("str", "hello", StandardCharsets.UTF_8)
+            .addString("nullStr", null, StandardCharsets.UTF_8)
+            .addShort("short", (short) 42)
+            .addInt("int", 123456)
+            .addLong("long", 9876543210L)
+            .addFloat("float", 3.25f)
+            .addDouble("double", 6.5d);
+
+        assertTrue(headers.lastHeader("bool").booleanValue());
+        assertEquals((byte) 7, headers.lastHeader("byte").byteValue());
+        assertEquals("hello", headers.lastHeader("str").stringValue(StandardCharsets.UTF_8));
+        assertNull(headers.lastHeader("nullStr").value());
+        assertEquals((short) 42, headers.lastHeader("short").shortValue());
+        assertEquals(123456, headers.lastHeader("int").intValue());
+        assertEquals(9876543210L, headers.lastHeader("long").longValue());
+        assertEquals(3.25f, headers.lastHeader("float").floatValue());
+        assertEquals(6.5d, headers.lastHeader("double").doubleValue());
+
+        assertThrows(NullPointerException.class, () -> headers.addBoolean(null, true));
+        assertThrows(NullPointerException.class, () -> headers.addByte(null, (byte) 1));
+        assertThrows(NullPointerException.class, () -> headers.addString(null, "v", StandardCharsets.UTF_8));
+        assertThrows(NullPointerException.class, () -> headers.addShort(null, (short) 1));
+        assertThrows(NullPointerException.class, () -> headers.addInt(null, 1));
+        assertThrows(NullPointerException.class, () -> headers.addLong(null, 1L));
+        assertThrows(NullPointerException.class, () -> headers.addFloat(null, 1.0f));
+        assertThrows(NullPointerException.class, () -> headers.addDouble(null, 1.0d));
     }
 
     @Test

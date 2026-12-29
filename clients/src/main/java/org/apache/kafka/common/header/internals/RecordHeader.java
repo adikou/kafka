@@ -20,6 +20,8 @@ import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.utils.Utils;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -56,12 +58,89 @@ public class RecordHeader implements Header {
         if (value == null && valueBuffer != null) {
             synchronized (this) {
                 if (value == null && valueBuffer != null) {
-                    value = Utils.toArray(valueBuffer);
+                    value = Utils.toArray(valueBuffer.hasArray() ? valueBuffer : valueBuffer.duplicate());
                     valueBuffer = null;
                 }
             }
         }
         return value;
+    }
+
+    @Override
+    public String stringValue(Charset charset) {
+        Objects.requireNonNull(charset, "Charset must not be null");
+        ByteBuffer buf = this.valueBuffer;
+        if (buf != null) {
+            if (buf.hasArray()) {
+                return new String(buf.array(), buf.arrayOffset() + buf.position(), buf.remaining(), charset);
+            }
+            return new String(Utils.toArray(buf.duplicate()), charset);
+        }
+        byte[] v = this.value;
+        if (v == null)
+            throw new IllegalArgumentException("Header '" + key() + "' has a null value");
+        return new String(v, charset);
+    }
+
+    @Override
+    public boolean booleanValue() {
+        byte b = byteValue();
+        if (b != 0 && b != 1)
+            throw new IllegalArgumentException("Header '" + key() + "' value " + b + " is not a boolean");
+        return b == 1;
+    }
+
+    @Override
+    public byte byteValue() {
+        ByteBuffer buf = nonNullValueBuffer(Byte.BYTES);
+        return buf.get(buf.position());
+    }
+
+    @Override
+    public short shortValue() {
+        ByteBuffer buf = nonNullValueBuffer(Short.BYTES);
+        return buf.getShort(buf.position());
+    }
+
+    @Override
+    public int intValue() {
+        ByteBuffer buf = nonNullValueBuffer(Integer.BYTES);
+        return buf.getInt(buf.position());
+    }
+
+    @Override
+    public long longValue() {
+        ByteBuffer buf = nonNullValueBuffer(Long.BYTES);
+        return buf.getLong(buf.position());
+    }
+
+    @Override
+    public float floatValue() {
+        ByteBuffer buf = nonNullValueBuffer(Float.BYTES);
+        return buf.getFloat(buf.position());
+    }
+
+    @Override
+    public double doubleValue() {
+        ByteBuffer buf = nonNullValueBuffer(Double.BYTES);
+        return buf.getDouble(buf.position());
+    }
+
+    private ByteBuffer nonNullValueBuffer(int size) {
+        ByteBuffer buf = this.valueBuffer;
+        if (buf != null) {
+            if (buf.remaining() != size)
+                throw new IllegalArgumentException(
+                    "Header '" + key() + "' value has " + buf.remaining() + " bytes, expected " + size);
+            return buf.order() == ByteOrder.BIG_ENDIAN ? buf : buf.duplicate().order(ByteOrder.BIG_ENDIAN);
+        }
+        byte[] v = this.value;
+        if (v == null)
+            throw new IllegalArgumentException("Header '" + key() + "' has a null value");
+        if (v.length != size)
+            throw new IllegalArgumentException(
+                "Header '" + key() + "' value has " + v.length + " bytes, expected " + size);
+        return ByteBuffer.wrap(v);
     }
 
     @Override

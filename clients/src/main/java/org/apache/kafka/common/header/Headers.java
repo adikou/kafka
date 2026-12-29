@@ -19,6 +19,10 @@ package org.apache.kafka.common.header;
 
 import org.apache.kafka.common.annotation.InterfaceAudience;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
+import java.util.Objects;
+
 /**
  * A mutable ordered collection of {@link Header} objects. Note that multiple headers may have the same {@link Header#key() key}.
  * <p>
@@ -26,10 +30,10 @@ import org.apache.kafka.common.annotation.InterfaceAudience;
  */
 @InterfaceAudience.Public
 public interface Headers extends Iterable<Header> {
-    
+
     /**
      * Adds a header (key inside), to the end, returning if the operation succeeded.
-     * 
+     *
      * @param header the Header to be added.
      * @return this instance of the Headers, once the header is added.
      * @throws IllegalStateException is thrown if headers are in a read-only state.
@@ -45,6 +49,106 @@ public interface Headers extends Iterable<Header> {
      * @throws IllegalStateException is thrown if headers are in a read-only state.
      */
     Headers add(String key, byte[] value) throws IllegalStateException;
+
+    /**
+     * Creates and adds a header with a boolean value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addBoolean(String key, boolean value) throws IllegalStateException {
+        return add(key, new byte[]{(byte) (value ? 1 : 0)});
+    }
+
+    /**
+     * Creates and adds a header with a byte value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addByte(String key, byte value) throws IllegalStateException {
+        return add(key, new byte[]{value});
+    }
+
+    /**
+     * Creates and adds a header with a string value encoded using the given charset, to the end, returning if the
+     * operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added; may be null.
+     * @param charset the charset to use for encoding the string value; must not be null.
+     * @return this instance of the Headers, once the header is added.
+     * @throws NullPointerException if charset is null.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addString(String key, String value, Charset charset) throws IllegalStateException {
+        Objects.requireNonNull(charset, "Charset must not be null");
+        return add(key, value == null ? null : value.getBytes(charset));
+    }
+
+    /**
+     * Creates and adds a header with a short value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addShort(String key, short value) throws IllegalStateException {
+        return add(key, ByteBuffer.allocate(Short.BYTES).putShort(value).array());
+    }
+
+    /**
+     * Creates and adds a header with an int value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addInt(String key, int value) throws IllegalStateException {
+        return add(key, ByteBuffer.allocate(Integer.BYTES).putInt(value).array());
+    }
+
+    /**
+     * Creates and adds a header with a long value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addLong(String key, long value) throws IllegalStateException {
+        return add(key, ByteBuffer.allocate(Long.BYTES).putLong(value).array());
+    }
+
+    /**
+     * Creates and adds a header with a float value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addFloat(String key, float value) throws IllegalStateException {
+        return add(key, ByteBuffer.allocate(Float.BYTES).putFloat(value).array());
+    }
+
+    /**
+     * Creates and adds a header with a double value, to the end, returning if the operation succeeded.
+     *
+     * @param key of the header to be added; must not be null.
+     * @param value of the header to be added.
+     * @return this instance of the Headers, once the header is added.
+     * @throws IllegalStateException is thrown if headers are in a read-only state.
+     */
+    default Headers addDouble(String key, double value) throws IllegalStateException {
+        return add(key, ByteBuffer.allocate(Double.BYTES).putDouble(value).array());
+    }
 
     /**
      * Removes all headers for the given key returning if the operation succeeded,
